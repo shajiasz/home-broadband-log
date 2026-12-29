@@ -36,6 +36,13 @@
   .metrics .v { font-size: 1.35rem; font-weight: 700; }
   .metrics .k { opacity: .65; font-size: .88rem; }
   #summary { line-height: 1.8; }
+  .verdict { border-radius: 12px; padding: 16px; text-align: center;
+    margin-bottom: 12px; color: #fff;
+    background: linear-gradient(135deg, #2563eb, #0e7c66); }
+  .verdict.warn { background: linear-gradient(135deg, #d97706, #b45309); }
+  .verdict.bad { background: linear-gradient(135deg, #dc2626, #991b1b); }
+  .verdict .big { font-size: 1.65rem; font-weight: 800; line-height: 1.35; }
+  .verdict .sub { opacity: .92; font-size: .92rem; margin-top: 4px; line-height: 1.6; }
   table { border-collapse: collapse; width: 100%; font-size: .9rem; }
   td, th { border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
     padding: 6px 6px; text-align: left; }
@@ -242,6 +249,14 @@ $("startBtn").onclick = async () => {
 };
 
 // ---------- report ----------
+function estimateTier(best) {
+  const tiers = [50, 100, 200, 300, 500, 1000, 2000];
+  for (const t of tiers) {
+    if (best <= t * 1.1 && best >= t * 0.6) return t;
+  }
+  return null;
+}
+
 function render() {
   const plan = parseFloat($("plan").value) || null;
   localStorage.setItem(KEY + "-plan", $("plan").value);
@@ -258,8 +273,37 @@ function render() {
     .map(r => r.download_mbps);
   const offpeak = rows.filter(r => hour(r) < 19 && r.download_mbps !== null)
     .map(r => r.download_mbps);
-  let html = `共 <b>${rows.length}</b> 次测量，下载中位数 <b>${round1(median(down))} Mbps</b>` +
-    `（最低 ${Math.min(...down)}，最高 ${Math.max(...down)}）。<br>`;
+  const best = Math.max(...down);
+  const med = median(down);
+  const tier = estimateTier(best);
+  let vClass = "", vBig = "", vSub = "";
+  if (plan) {
+    const ratio = med / plan;
+    if (ratio >= 0.8) {
+      vBig = `✅ 你的宽带很健康，约 ${plan} Mbps 档位`;
+    } else if (ratio >= 0.5) {
+      vClass = "warn";
+      vBig = `⚠️ 测得速度约为套餐的 ${Math.round(ratio * 100)}%，偏低`;
+    } else {
+      vClass = "bad";
+      vBig = `🔴 测得速度只有套餐的 ${Math.round(ratio * 100)}%，明显偏低`;
+    }
+    vSub = `套餐 ${plan} Mbps（理论下载约 ${round1(plan / 8)} MB/s），` +
+      `实测中位数 ${round1(med)} Mbps，历史最高 ${best} Mbps。` +
+      (ratio >= 0.8 ? "达到套餐 80% 以上就算健康。"
+        : "先插网线、避开晚高峰再测几次；若仍明显偏低，可拿这份报告找运营商客服。");
+  } else if (tier) {
+    vBig = `你的宽带可能约为 ${tier} Mbps 档位`;
+    vSub = `按历史最高 ${best} Mbps（约 ${round1(best / 8)} MB/s）推测。` +
+      `在上方填入你的套餐速度，这里会直接告诉你达不达标。`;
+  } else {
+    vBig = `你的宽带可能在 1000 Mbps 以上`;
+    vSub = `历史最高 ${best} Mbps（约 ${round1(best / 8)} MB/s），已超过千兆档位。`;
+  }
+  let html = `<div class="verdict ${vClass}"><div class="big">${vBig}</div>` +
+    `<div class="sub">${vSub}</div></div>`;
+  html += `共 <b>${rows.length}</b> 次测量，下载中位数 <b>${round1(med)} Mbps</b>` +
+    `（最低 ${Math.min(...down)}，最高 ${best}）。<br>`;
   if (evening.length && offpeak.length) {
     html += `晚高峰（19–24 点，${evening.length} 次）中位数 <b>${round1(median(evening))} Mbps</b>，` +
       `非高峰 <b>${round1(median(offpeak))} Mbps</b>。<br>`;
