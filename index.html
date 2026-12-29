@@ -72,6 +72,24 @@
 
 
   <div class="card">
+    <div id="summary">还没有记录。点「开始测速」，不同时段多测几次，
+      这里会自动生成晚高峰 vs 非高峰对比报告。</div>
+    <div id="chart" style="margin-top:10px"></div>
+    <div style="overflow-x:auto;margin-top:8px">
+      <table id="historyTable" hidden>
+        <thead><tr><th>时间</th><th>下载</th><th>上传</th><th>延迟</th><th>方式</th><th></th></tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="printBtn">🖨 打印/保存报告</button>
+      <button id="csvBtn">⬇ 导出 CSV</button>
+      <button id="importBtn">⬆ 导入 CSV</button>
+      <input id="importFile" type="file" accept=".csv,text/csv" hidden>
+      <button id="clearBtn">清空记录</button>
+    </div>
+  </div>
+  <div class="card">
     <div style="font-weight:700;font-size:1.05rem">分清 Mbps 和 MB/s：小 b 与大 B</div>
     <p style="line-height:1.8;margin:8px 0">
       运营商卖宽带用的是 <b>Mbps</b>（小 b，兆<b>比特</b>每秒），
@@ -93,24 +111,6 @@
     </p>
   </div>
 
-  <div class="card">
-    <div id="summary">还没有记录。点「开始测速」，不同时段多测几次，
-      这里会自动生成晚高峰 vs 非高峰对比报告。</div>
-    <div id="chart" style="margin-top:10px"></div>
-    <div style="overflow-x:auto;margin-top:8px">
-      <table id="historyTable" hidden>
-        <thead><tr><th>时间</th><th>下载</th><th>上传</th><th>延迟</th><th>方式</th><th></th></tr></thead>
-        <tbody id="historyBody"></tbody>
-      </table>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <button id="printBtn">🖨 打印/保存报告</button>
-      <button id="csvBtn">⬇ 导出 CSV</button>
-      <button id="importBtn">⬆ 导入 CSV</button>
-      <input id="importFile" type="file" accept=".csv,text/csv" hidden>
-      <button id="clearBtn">清空记录</button>
-    </div>
-  </div>
 </div>
 <footer>
   测速服务器为 Cloudflare 全球边缘节点，国内访问结果可能低于套餐速度，
