@@ -50,6 +50,7 @@
     <div id="bigResult">
       <div id="bigNum">—</div>
       <div id="bigUnit">下载速度 Mbps</div>
+      <div id="bigMBs" style="opacity:.75"></div>
     </div>
     <div class="metrics">
       <div><div class="v" id="mUp">—</div><div class="k">上传 Mbps</div></div>
@@ -67,6 +68,29 @@
       </label>
       <button id="startBtn" class="primary">▶ 开始测速</button>
     </div>
+  </div>
+
+
+  <div class="card">
+    <div style="font-weight:700;font-size:1.05rem">分清 Mbps 和 MB/s：小 b 与大 B</div>
+    <p style="line-height:1.8;margin:8px 0">
+      运营商卖宽带用的是 <b>Mbps</b>（小 b，兆<b>比特</b>每秒），
+      下载软件、浏览器显示的是 <b>MB/s</b>（大 B，兆<b>字节</b>每秒）。<br>
+      <b>1 字节 = 8 比特</b>，所以换算就是除以 8：
+      <b>1000 Mbps ÷ 8 = 125 MB/s</b>。
+    </p>
+    <table>
+      <tr><th>宽带套餐</th><th>理论最高下载速度</th><th>下 1 GB 文件约需</th></tr>
+      <tr><td>100 Mbps</td><td>12.5 MB/s</td><td>约 82 秒</td></tr>
+      <tr><td>300 Mbps</td><td>37.5 MB/s</td><td>约 27 秒</td></tr>
+      <tr><td>500 Mbps</td><td>62.5 MB/s</td><td>约 16 秒</td></tr>
+      <tr><td>1000 Mbps（千兆）</td><td>125 MB/s</td><td>约 8 秒</td></tr>
+    </table>
+    <p style="line-height:1.8;margin:8px 0 0;opacity:.85">
+      所以 300M 宽带下载时看到 30 多 MB/s 是正常的，没被偷速度——
+      只是单位不同。实际速度还会受 WiFi、服务器距离、同时上网人数影响，
+      达到理论值的 80% 以上一般就算健康。
+    </p>
   </div>
 
   <div class="card">
@@ -189,8 +213,12 @@ $("startBtn").onclick = async () => {
     $("mJit").textContent = jitter ?? "—";
 
     $("status").textContent = "正在测下载速度…（保持页面在前台）";
-    const download = await measureDownload(v => { $("bigNum").textContent = v; });
+    const download = await measureDownload(v => {
+      $("bigNum").textContent = v;
+      $("bigMBs").textContent = "约 " + Math.round(v / 8 * 10) / 10 + " MB/s（下载软件里看到的速度）";
+    });
     $("bigNum").textContent = download;
+    $("bigMBs").textContent = "约 " + Math.round(download / 8 * 10) / 10 + " MB/s（下载软件里看到的速度）";
 
     $("status").textContent = "正在测上传速度…";
     const upload = await measureUpload(v => { $("mUp").textContent = v; });

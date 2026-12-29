@@ -54,6 +54,13 @@ python3 broadband_log.py --log examples/sample-log.csv summary --plan 300
 低于套餐速度 80%（240 Mbps）的测量占 50.0%
 ```
 
+## Mbps 和 MB/s 的区别
+
+运营商的套餐速度是 Mbps（小 b，兆比特每秒），下载软件显示的是
+MB/s（大 B，兆字节每秒），1 字节 = 8 比特，换算除以 8：
+1000 Mbps = 125 MB/s，300 Mbps = 37.5 MB/s。
+300M 宽带下载看到 30 多 MB/s 是正常的，不是被偷速度。
+
 ## 怎么测才准 How to measure well
 
 - **有线优先**：WiFi 测到的是无线质量，不完全是宽带质量；报告备注里写清
@@ -84,6 +91,7 @@ MIT — see [LICENSE](LICENSE).
 
 ## 更新日志 Changelog
 
+- **v0.2.1** — 网页版增加 Mbps 与 MB/s（小 b / 大 B）说明和实时换算。
 - **v0.2.0** — 网页版上线：零安装点一下测速，历史记录、晚高峰
   对比报告、CSV 导入导出（与 Python 版互通）。
 - **v0.1.0** — Python 版首版：measure / watch / report / summary。
