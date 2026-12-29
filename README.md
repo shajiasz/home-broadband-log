@@ -1,0 +1,71 @@
+# 家庭宽带日志 Home Broadband Log
+
+记录自己家宽带的质量随时间怎么变：下载/上传速度、延迟、抖动、
+丢包、DNS 响应，定时测量存成 CSV，一键生成一页纸 HTML 报告，
+带晚高峰 vs 非高峰对比和速度曲线。
+
+Record your home broadband quality over time — throughput, latency,
+jitter, loss, DNS — and turn the log into a one-page report with an
+evening-peak comparison. Handy for understanding your own network,
+and for showing concrete numbers when you talk to ISP support.
+
+## 使用方法 Usage
+
+需要 Python 3.9+，零依赖。
+
+```bash
+# 测一次（备注写清测试条件，报告才有说服力）
+python3 broadband_log.py measure --note "有线"
+python3 broadband_log.py measure --note "WiFi 5G 晚高峰"
+
+# 定时记录：每 30 分钟一次（最低间隔 5 分钟，Ctrl+C 停止）
+python3 broadband_log.py watch --every 30 --note "小主机有线"
+
+# 生成报告（--plan 是你的套餐速度 Mbps）
+python3 broadband_log.py report --plan 300
+python3 broadband_log.py summary --plan 300
+```
+
+先看效果：仓库带了一份示例日志（合成数据，已标注）：
+
+```bash
+python3 broadband_log.py --log examples/sample-log.csv summary --plan 300
+```
+
+输出类似：
+
+```text
+共 6 次测量
+下载速度中位数 226.3 Mbps（最低 141.8，最高 295.7）
+晚高峰（19–24 点，3 次）中位数 158.6 Mbps，非高峰 291.3 Mbps
+延迟中位数 24.9 ms，最大丢包 6.7%
+低于套餐速度 80%（240 Mbps）的测量占 50.0%
+```
+
+## 怎么测才准 How to measure well
+
+- **有线优先**：WiFi 测到的是无线质量，不完全是宽带质量；报告备注里写清
+- **固定一台设备**：比如闲置小主机插网线常驻 `watch`，数据才可比
+- **看趋势不看单次**：单次测速受服务器距离、家里同时上网设备影响；
+  连续几天的晚高峰中位数才说明问题
+- **间隔合理**：30 分钟一次足够，不要高频刷测速服务器
+
+## 定位说明 Scope
+
+这是一个记录自家网络的仪表盘：只测自己的宽带，不扫描他人网络，
+不自动投诉，不绕过任何限制。报告不包含账号、地址或公网 IP，
+分享前请自行检查备注内容。测速结果不代表运营商承诺值。
+
+This tool only measures your own connection, at a reasonable
+interval. It does not scan other networks, file complaints, or
+bypass any restrictions.
+
+## 测试 Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
