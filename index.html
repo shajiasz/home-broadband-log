@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>家庭宽带日志 · 网页版</title>
+<meta name="description" content="点一下测宽带速度，自动记录历史，生成晚高峰对比报告。无需安装。">
+<style>
+  :root { color-scheme: light dark; --accent: #2563eb; --warn: #d97706; --bad: #dc2626; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    margin: 0; padding: 20px 14px 48px; display: flex; flex-direction: column;
+    align-items: center; gap: 14px; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  h1 small { opacity: .6; font-weight: normal; font-size: .95rem; }
+  .wrap { width: min(760px, 100%); display: flex; flex-direction: column; gap: 14px; }
+  .card { border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: 14px; padding: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
+  input, select { font: inherit; padding: 8px 10px; border-radius: 9px;
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    background: transparent; color: inherit; }
+  button { font: inherit; padding: 8px 16px; border-radius: 999px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    background: transparent; color: inherit; }
+  button.primary { background: var(--accent); border-color: var(--accent);
+    color: #fff; font-weight: 700; font-size: 1.1rem; padding: 14px 34px; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #bigResult { text-align: center; padding: 8px 0 2px; }
+  #bigNum { font-size: 3.2rem; font-weight: 800; line-height: 1.1; }
+  #bigUnit { opacity: .65; }
+  #status { text-align: center; opacity: .75; min-height: 1.5em; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px; text-align: center; margin-top: 10px; }
+  .metrics .v { font-size: 1.35rem; font-weight: 700; }
+  .metrics .k { opacity: .65; font-size: .88rem; }
+  #summary { line-height: 1.8; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  td, th { border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+    padding: 6px 6px; text-align: left; }
+  footer { opacity: .65; font-size: .88rem; text-align: center; max-width: 760px; line-height: 1.75; }
+  @media print { button, #controls, footer { display: none !important; } }
+</style>
+</head>
+<body>
+<h1>📶 家庭宽带日志 <small>网页版 · 点一下就测</small></h1>
+<div class="wrap">
+  <div class="card">
+    <div id="bigResult">
+      <div id="bigNum">—</div>
+      <div id="bigUnit">下载速度 Mbps</div>
+    </div>
+    <div class="metrics">
+      <div><div class="v" id="mUp">—</div><div class="k">上传 Mbps</div></div>
+      <div><div class="v" id="mLat">—</div><div class="k">延迟 ms</div></div>
+      <div><div class="v" id="mJit">—</div><div class="k">抖动 ms</div></div>
+    </div>
+    <div id="status">测一次约消耗 30 MB 流量，手机流量慎用</div>
+    <div class="row" id="controls" style="justify-content:center;margin-top:12px">
+      <label>套餐速度 Mbps<input id="plan" type="number" min="0" placeholder="如 300" style="width:110px"></label>
+      <label>测试方式
+        <select id="note">
+          <option>WiFi</option><option>有线</option><option>WiFi 5G</option>
+          <option>WiFi 2.4G</option><option>手机流量</option>
+        </select>
+      </label>
+      <button id="startBtn" class="primary">▶ 开始测速</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="summary">还没有记录。点「开始测速」，不同时段多测几次，
+      这里会自动生成晚高峰 vs 非高峰对比报告。</div>
+    <div id="chart" style="margin-top:10px"></div>
+    <div style="overflow-x:auto;margin-top:8px">
+      <table id="historyTable" hidden>
+        <thead><tr><th>时间</th><th>下载</th><th>上传</th><th>延迟</th><th>方式</th><th></th></tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="printBtn">🖨 打印/保存报告</button>
+      <button id="csvBtn">⬇ 导出 CSV</button>
+      <button id="importBtn">⬆ 导入 CSV</button>
+      <input id="importFile" type="file" accept=".csv,text/csv" hidden>
+      <button id="clearBtn">清空记录</button>
+    </div>
+  </div>
+</div>
+<footer>
+  测速服务器为 Cloudflare 全球边缘节点，国内访问结果可能低于套餐速度，
+  请重点看<strong>同一方式、不同时段的对比趋势</strong>（尤其晚高峰），单次结果不代表运营商承诺值。<br>
+  WiFi 测到的是无线 + 宽带的综合质量；想测宽带本身，请插网线测。<br>
+  记录只存在你的浏览器里。需要无人值守长期定时记录（比如小主机每 30 分钟测一次），
+  请用仓库里的 Python 版，CSV 格式与本页互通。
+</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = "broadband-log-web-v1";
+const DOWN = "https://speed.cloudflare.com/__down?bytes=";
+const UP = "https://speed.cloudflare.com/__up";
+let rows = load();
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(rows)); }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g,
+    c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function median(xs) {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+}
+const round1 = v => v === null || v === undefined ? null : Math.round(v * 10) / 10;
+
+// ---------- measurement ----------
+async function measureLatency() {
+  const samples = [];
+  for (let i = 0; i < 8; i++) {
+    const t0 = performance.now();
+    try {
+      await fetch(DOWN + "0&r=" + Math.random(), { cache: "no-store" });
+      samples.push(performance.now() - t0);
+    } catch { /* ignore failed probe */ }
+  }
+  if (!samples.length) return { latency: null, jitter: null };
+  const med = median(samples);
+  const jitter = median(samples.map(s => Math.abs(s - med)));
+  return { latency: round1(med), jitter: round1(jitter) };
+}
+
+async function measureDownload(onProgress) {
+  const sizes = [5_000_000, 10_000_000, 10_000_000];
+  let totalBytes = 0;
+  const t0 = performance.now();
+  for (const size of sizes) {
+    const resp = await fetch(DOWN + size + "&r=" + Math.random(), { cache: "no-store" });
+    if (!resp.ok || !resp.body) throw new Error("测速服务器无响应");
+    const reader = resp.body.getReader();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.length;
+      const secs = (performance.now() - t0) / 1000;
+      if (secs > 0.3) onProgress(round1(totalBytes * 8 / secs / 1e6));
+    }
+  }
+  const secs = (performance.now() - t0) / 1000;
+  return round1(totalBytes * 8 / secs / 1e6);
+}
+
+function measureUpload(onProgress) {
+  return new Promise(resolve => {
+    const size = 5_000_000;
+    const payload = new Uint8Array(size);
+    for (let i = 0; i < size; i += 4096) payload[i] = Math.floor(Math.random() * 256);
+    const xhr = new XMLHttpRequest();
+    const t0 = performance.now();
+    xhr.open("POST", UP + "?r=" + Math.random());
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = e => {
+      const secs = (performance.now() - t0) / 1000;
+      if (secs > 0.3 && e.loaded > 0) onProgress(round1(e.loaded * 8 / secs / 1e6));
+    };
+    xhr.onload = () => {
+      const secs = (performance.now() - t0) / 1000;
+      resolve(xhr.status >= 200 && xhr.status < 300
+        ? round1(size * 8 / secs / 1e6) : null);
+    };
+    xhr.onerror = () => resolve(null);
+    xhr.send(payload);
+  });
+}
+
+$("startBtn").onclick = async () => {
+  const btn = $("startBtn");
+  btn.disabled = true;
+  $("bigNum").textContent = "…";
+  try {
+    $("status").textContent = "正在测延迟…";
+    const { latency, jitter } = await measureLatency();
+    $("mLat").textContent = latency ?? "—";
+    $("mJit").textContent = jitter ?? "—";
+
+    $("status").textContent = "正在测下载速度…（保持页面在前台）";
+    const download = await measureDownload(v => { $("bigNum").textContent = v; });
+    $("bigNum").textContent = download;
+
+    $("status").textContent = "正在测上传速度…";
+    const upload = await measureUpload(v => { $("mUp").textContent = v; });
+    $("mUp").textContent = upload ?? "—";
+
+    rows.push({
+      timestamp: new Date().toISOString(),
+      download_mbps: download, upload_mbps: upload,
+      latency_ms: latency, jitter_ms: jitter,
+      loss_pct: null, dns_ms: null, note: $("note").value,
+    });
+    save(); render();
+    $("status").textContent = "测完了，已自动记录。不同时段多测几次，报告会越来越准。";
+  } catch (err) {
+    $("bigNum").textContent = "—";
+    $("status").textContent = "测速失败：" + err.message +
+      "。可能是测速服务器暂时连不上，稍后再试。";
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------- report ----------
+function render() {
+  const plan = parseFloat($("plan").value) || null;
+  localStorage.setItem(KEY + "-plan", $("plan").value);
+  const down = rows.map(r => r.download_mbps).filter(v => v !== null);
+  if (!rows.length) {
+    $("summary").textContent =
+      "还没有记录。点「开始测速」，不同时段多测几次，这里会自动生成晚高峰 vs 非高峰对比报告。";
+    $("chart").innerHTML = "";
+    $("historyTable").hidden = true;
+    return;
+  }
+  const hour = r => new Date(r.timestamp).getHours();
+  const evening = rows.filter(r => hour(r) >= 19 && r.download_mbps !== null)
+    .map(r => r.download_mbps);
+  const offpeak = rows.filter(r => hour(r) < 19 && r.download_mbps !== null)
+    .map(r => r.download_mbps);
+  let html = `共 <b>${rows.length}</b> 次测量，下载中位数 <b>${round1(median(down))} Mbps</b>` +
+    `（最低 ${Math.min(...down)}，最高 ${Math.max(...down)}）。<br>`;
+  if (evening.length && offpeak.length) {
+    html += `晚高峰（19–24 点，${evening.length} 次）中位数 <b>${round1(median(evening))} Mbps</b>，` +
+      `非高峰 <b>${round1(median(offpeak))} Mbps</b>。<br>`;
+  } else {
+    html += `再在${evening.length ? "白天" : "晚高峰（19–24 点）"}测几次，就能生成高峰对比。<br>`;
+  }
+  if (plan && down.length) {
+    const below = down.filter(v => v < plan * 0.8).length;
+    html += `低于套餐 80%（${Math.round(plan * 0.8)} Mbps）的测量占 ` +
+      `<b>${round1(below * 100 / down.length)}%</b>。`;
+  }
+  $("summary").innerHTML = html;
+
+  if (down.length >= 2) {
+    const w = 720, h = 160, vmax = Math.max(...down) * 1.1 || 1;
+    const pts = rows.filter(r => r.download_mbps !== null);
+    const coords = pts.map((r, i) =>
+      `${(i * w / (pts.length - 1)).toFixed(1)},${(h - r.download_mbps / vmax * h).toFixed(1)}`
+    ).join(" ");
+    $("chart").innerHTML =
+      `<svg viewBox="0 0 ${w} ${h}" style="width:100%;background:color-mix(in srgb,currentColor 6%,transparent);border-radius:10px">` +
+      `<polyline points="${coords}" fill="none" stroke="#2563eb" stroke-width="2.5"/></svg>` +
+      `<div style="opacity:.6;font-size:.88rem">下载速度走势（Mbps），最高刻度约 ${Math.round(vmax)}</div>`;
+  } else {
+    $("chart").innerHTML = "";
+  }
+
+  $("historyTable").hidden = false;
+  $("historyBody").innerHTML = [...rows].reverse().slice(0, 30).map(r => {
+    const t = new Date(r.timestamp);
+    const label = `${t.getMonth() + 1}-${t.getDate()} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+    return `<tr><td>${label}</td><td>${r.download_mbps ?? ""}</td>` +
+      `<td>${r.upload_mbps ?? ""}</td><td>${r.latency_ms ?? ""}</td>` +
+      `<td>${esc(r.note)}</td>` +
+      `<td><button data-del="${esc(r.timestamp)}" style="padding:2px 10px;font-size:.85rem">删</button></td></tr>`;
+  }).join("");
+  document.querySelectorAll("[data-del]").forEach(btn => btn.onclick = () => {
+    rows = rows.filter(r => r.timestamp !== btn.dataset.del);
+    save(); render();
+  });
+}
+
+// ---------- export / import ----------
+$("csvBtn").onclick = () => {
+  const head = "timestamp,download_mbps,upload_mbps,latency_ms,jitter_ms,loss_pct,dns_ms,note";
+  const lines = rows.map(r => [r.timestamp, r.download_mbps ?? "", r.upload_mbps ?? "",
+    r.latency_ms ?? "", r.jitter_ms ?? "", r.loss_pct ?? "", r.dns_ms ?? "",
+    `"${String(r.note ?? "").replace(/"/g, '""')}"`].join(","));
+  const blob = new Blob([[head, ...lines].join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "broadband-log.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const lines = text.trim().split(/\r?\n/).slice(1);
+    const imported = lines.map(line => {
+      const parts = line.split(",");
+      const num = v => v === "" || v === undefined ? null : parseFloat(v);
+      return {
+        timestamp: parts[0], download_mbps: num(parts[1]),
+        upload_mbps: num(parts[2]), latency_ms: num(parts[3]),
+        jitter_ms: num(parts[4]), loss_pct: num(parts[5]),
+        dns_ms: num(parts[6]),
+        note: (parts[7] || "").replace(/^"|"$/g, ""),
+      };
+    }).filter(r => r.timestamp && !isNaN(Date.parse(r.timestamp)));
+    if (!imported.length) throw new Error("empty");
+    const seen = new Set(rows.map(r => r.timestamp));
+    rows = [...rows, ...imported.filter(r => !seen.has(r.timestamp))]
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    save(); render();
+    $("status").textContent = `已导入 ${imported.length} 条记录。`;
+  } catch {
+    $("status").textContent = "导入失败：不是有效的 broadband-log CSV。";
+  }
+  e.target.value = "";
+};
+$("clearBtn").onclick = () => {
+  if (confirm("确定清空全部测速记录？")) { rows = []; save(); render(); }
+};
+$("printBtn").onclick = () => window.print();
+$("plan").value = localStorage.getItem(KEY + "-plan") || "";
+$("plan").oninput = render;
+render();
+</script>
+</body>
+</html>

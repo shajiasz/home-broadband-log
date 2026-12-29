@@ -9,7 +9,19 @@ jitter, loss, DNS — and turn the log into a one-page report with an
 evening-peak comparison. Handy for understanding your own network,
 and for showing concrete numbers when you talk to ISP support.
 
-## 使用方法 Usage
+## 网页版（零安装）Web version
+
+**https://shajiasz.github.io/home-broadband-log/**
+
+打开点「开始测速」就行：下载/上传/延迟/抖动，自动记录历史，
+生成晚高峰 vs 非高峰对比报告，可导出 CSV（与 Python 版互通）、
+打印报告。记录只存在浏览器里。
+
+网页版测速服务器为 Cloudflare 边缘节点，国内结果可能低于套餐，
+重点看同一方式不同时段的趋势。需要无人值守长期定时记录，
+用下面的 Python 版。
+
+## Python 版使用方法 Usage
 
 需要 Python 3.9+，零依赖。
 
@@ -69,3 +81,9 @@ python3 -m unittest discover -s tests
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## 更新日志 Changelog
+
+- **v0.2.0** — 网页版上线：零安装点一下测速，历史记录、晚高峰
+  对比报告、CSV 导入导出（与 Python 版互通）。
+- **v0.1.0** — Python 版首版：measure / watch / report / summary。
